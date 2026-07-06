@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Downtime Report Generator</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: #F0F2F6;
+  color: #1E293B;
+  min-height: 100vh;
+}
+
+/* ── Header ── */
+.app-header {
+  background: #0F172A;
+  color: white;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+.app-title { font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }
+.app-subtitle { font-size: 11px; color: #64748B; margin-top: 2px; }
+.header-right { display: flex; align-items: center; gap: 10px; }
+.header-date {
+  background: #1E293B;
+  padding: 5px 12px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: #94A3B8;
+  font-family: 'Courier New', monospace;
+}
+.btn-print {
+  background: #065F46;
+  color: white;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: none;
+}
+.btn-print:hover { background: #047857; }
+
+/* ── Input Panel ── */
+.input-panel {
+  background: white;
+  border-bottom: 1px solid #E2E8F0;
+  padding: 16px 24px;
+}
+.input-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #64748B;
+  margin-bottom: 8px;
+}
+textarea {
+  width: 100%;
+  height: 110px;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 6px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-family: 'Courier New', monospace;
+  color: #334155;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.15s;
+  background: #FAFAFA;
+}
+textarea:focus { border-color: #3B82F6; background: white; }
+.input-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.btn-generate {
+  background: #1E3A5F;
+  color: white;
+  border: none;
+  padding: 9px 22px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.2px;
+  transition: background 0.15s;
+}
+.btn-generate:hover { background: #2563EB; }
+.btn-clear {
+  background: transparent;
+  color: #64748B;
+  border: 1.5px solid #CBD5E1;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.btn-clear:hover { border-color: #94A3B8; }
+.filter-pill {
+  margin-left: auto;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  padding: 5px 11px;
+  border-radius: 20px;
+  font-size: 11px;
+  color: #64748B;
+  white-space: nowrap;
+}
+.error-msg {
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+  padding: 9px 13px;
+  border-radius: 6px;
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+/* ── Report Wrapper ── */
+.report-wrap {
+  padding: 20px 24px 40px;
+  max-width: 1300px;
+}
+
+/* ── Summary Bar ── */
+.summary-bar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.sum-card {
+  background: white;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+.sum-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #94A3B8;
+  margin-bottom: 5px;
+}
+.sum-value {
+  font-size: 26px;
+  font-weight: 800;
+  font-family: 'Courier New', monospace;
+  line-height: 1;
+}
+.sum-unit { font-size: 13px; font-weight: 400; color: #94A3B8; margin-left: 3px; }
+.sum-sub { font-size: 11px; color: #94A3B8; margin-top: 4px; }
+.sum-card.bm-card { border-top: 3px solid #DC2626; }
+.sum-card.pd-card { border-top: 3px solid #2563EB; }
+.sum-card.total-card { border-top: 3px solid #0F172A; }
+.sum-card.bm-card .sum-value { color: #DC2626; }
+.sum-card.pd-card .sum-value { color: #2563EB; }
+
+/* ── Line Summary Table ── */
+.line-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+@media (max-width: 900px) {
+  .line-summary-grid { grid-template-columns: 1fr; }
+}
+.line-summary {
+  background: white;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  padding: 14px 18px 16px;
+  margin-bottom: 0;
+}
+.line-summary-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #64748B;
+  margin-bottom: 10px;
+}
+.line-summary table { font-size: 12.5px; }
+.line-summary th {
+  padding: 6px 12px;
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #64748B;
+  border-bottom: 1px solid #E2E8F0;
+  white-space: nowrap;
+}
+.line-summary td {
+  padding: 7px 12px;
+  border-bottom: 1px solid #F1F5F9;
+  color: #334155;
+}
+.line-summary tr:last-child td { border-bottom: none; }
+.line-summary tr.grand-total-row td {
+  border-top: 2px solid #CBD5E1;
+  border-bottom: none;
+  font-weight: 800;
+  color: #0F172A;
+}
+.ls-name { font-weight: 700; color: #0F172A; display: flex; align-items: center; gap: 7px; }
+.ls-num { font-family: 'Courier New', monospace; text-align: right; }
+.ls-bm { color: #DC2626; font-weight: 700; }
+.ls-pd { color: #2563EB; font-weight: 700; }
+.ls-combined { font-weight: 800; color: #0F172A; }
+
+/* ── Shift Block ── */
+.shift-block { margin-bottom: 28px; }
+
+.shift-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 18px;
+  border-radius: 8px 8px 0 0;
+  font-weight: 800;
+  font-size: 14px;
+  border-left: 5px solid;
+}
+.shift-morning { background: #FFFBEB; border-color: #F59E0B; color: #78350F; }
+.shift-evening { background: #EFF6FF; border-color: #3B82F6; color: #1E3A8A; }
+.shift-time { font-size: 12px; font-weight: 400; opacity: 0.6; }
+.shift-badges {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.sbadge {
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: 'Courier New', monospace;
+  white-space: nowrap;
+}
+.sbadge-bm { background: #FEE2E2; color: #991B1B; }
+.sbadge-pd { background: #DBEAFE; color: #1E40AF; }
+.sbadge-tot { background: #F1F5F9; color: #334155; }
+
+/* ── Line Card ── */
+.line-card {
+  background: white;
+  border: 1px solid #E2E8F0;
+  border-top: none;
+  padding: 16px 18px 12px;
+}
+.line-card:last-child { border-radius: 0 0 8px 8px; }
+.line-separator { border-top: 1px dashed #E2E8F0; margin: 14px 0 16px; }
+
+.line-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.line-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #CBD5E1;
+  flex-shrink: 0;
+}
+
+/* ── Loss Class Section ── */
+.lc-block { margin-bottom: 16px; }
+
+.lc-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  border: 1px solid;
+}
+.lc-bm { background: #FEF2F2; color: #991B1B; border-color: #FECACA; }
+.lc-pd { background: #EFF6FF; color: #1E40AF; border-color: #BFDBFE; }
+.lc-sep { opacity: 0.4; }
+.lc-count { font-weight: 600; opacity: 0.75; }
+.lc-hrs { font-family: 'Courier New', monospace; font-weight: 800; }
+
+/* ── Table ── */
+.tbl-wrap { border: 1px solid #E2E8F0; border-radius: 6px; overflow: hidden; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+thead { background: #F8FAFC; }
+th {
+  padding: 7px 12px;
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #64748B;
+  border-bottom: 1px solid #E2E8F0;
+  white-space: nowrap;
+}
+td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #F1F5F9;
+  color: #334155;
+  vertical-align: top;
+}
+tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: #FAFBFC; }
+
+.td-num {
+  font-family: 'Courier New', monospace;
+  font-weight: 700;
+  text-align: center;
+  color: #0F172A;
+}
+.td-dt {
+  font-family: 'Courier New', monospace;
+  font-weight: 700;
+  color: #0F172A;
+}
+.td-min {
+  font-family: 'Courier New', monospace;
+  color: #64748B;
+}
+.td-remark {
+  color: #475569;
+  font-size: 12px;
+}
+.td-remark .no-remark { color: #CBD5E1; font-style: italic; }
+
+/* ── Empty / Loading ── */
+.empty-state {
+  text-align: center;
+  padding: 70px 20px;
+  color: #94A3B8;
+}
+.empty-state h3 {
+  font-size: 20px;
+  color: #64748B;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.empty-state p { font-size: 14px; }
+
+/* ── Print ── */
+@media print {
+  .input-panel, .no-print { display: none !important; }
+  .app-header { position: static; }
+  .btn-print { display: none !important; }
+  body { background: white; }
+  .report-wrap { padding: 12px; }
+  .shift-block { page-break-inside: avoid; }
+  .line-card { page-break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<div class="app-header">
+  <div>
+    <div class="app-title">⚡ Downtime Report Generator</div>
+    <div class="app-subtitle">BM &amp; PD · Shift-wise · Per Line · ≥5 min filter</div>
+  </div>
+  <div class="header-right">
+    <div class="header-date" id="headerDate"></div>
+    <button class="btn-print no-print" id="btnPrint" onclick="window.print()">🖨 Print / PDF</button>
+  </div>
+</div>
+
+<!-- ── Input Panel ── -->
+<div class="input-panel no-print">
+  <div class="input-label">Paste MES Export Data (tab-separated, with header row)</div>
+  <textarea id="rawInput" placeholder="Paste the full MES export here — include the header row..."></textarea>
+  <div class="input-actions">
+    <button class="btn-generate" onclick="generateReport()">Generate Report</button>
+    <button class="btn-clear" onclick="clearAll()">Clear</button>
+    <div class="filter-pill">BM &amp; PD only · combined ≥5 min · Morning 06:00–17:59 · Evening 18:00–05:59</div>
+  </div>
+  <div id="errMsg"></div>
+</div>
+
+<!-- ── Report ── -->
+<div class="report-wrap" id="reportSection">
+  <div class="empty-state">
+    <h3>No report generated yet</h3>
+    <p>Paste your MES export data above and click <strong>Generate Report</strong></p>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  UTILITIES
+// ════════════════════════════════════════════════════
+
+function parseProgressToMins(str) {
+  // MM:SS  or  HH:MM:SS → decimal minutes
+  if (!str || !str.trim()) return 0;
+  const parts = str.trim().split(':').map(Number);
+  if (parts.some(isNaN)) return 0;
+  if (parts.length === 2) return parts[0] + parts[1] / 60;
+  if (parts.length === 3) return parts[0] * 60 + parts[1] + parts[2] / 60;
+  return 0;
+}
+
+function parseTimeToMins(timeStr) {
+  // "22:18:51"  or  "10:18:51 PM"  or  "10:18 PM"
+  if (!timeStr) return -1;
+  timeStr = timeStr.trim();
+  const ampm = timeStr.match(/(\d+):(\d+)(?::(\d+))?\s*(AM|PM)/i);
+  if (ampm) {
+    let h = parseInt(ampm[1]), m = parseInt(ampm[2]);
+    const ap = ampm[4].toUpperCase();
+    if (ap === 'PM' && h !== 12) h += 12;
+    if (ap === 'AM' && h === 12) h = 0;
+    return h * 60 + m;
+  }
+  const parts = timeStr.split(':').map(Number);
+  if (parts.length >= 2 && !parts.some(isNaN)) return parts[0] * 60 + parts[1];
+  return -1;
+}
+
+function fmtHrs(mins) { return (mins / 60).toFixed(2); }
+function fmtMins(mins) { return mins.toFixed(1); }
+
+function findCol(headers, candidates) {
+  for (const c of candidates) {
+    const i = headers.findIndex(h => h.toLowerCase().trim().includes(c.toLowerCase()));
+    if (i !== -1) return i;
+  }
+  return -1;
+}
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ════════════════════════════════════════════════════
+//  PARSE RAW DATA
+// ════════════════════════════════════════════════════
+
+function parseRows(rawText) {
+  const lines = rawText.trim().split('\n').filter(l => l.trim());
+  if (lines.length < 2) throw new Error('Need a header row + at least one data row.');
+
+  const headers = lines[0].split('\t');
+
+  const idx = {
+    eqptName:    findCol(headers, ['eqpt name', 'equipment name', 'equipment']),
+    startTime:   findCol(headers, ['start time']),
+    endTime:     findCol(headers, ['end time']),
+    progress:    findCol(headers, ['progress']),
+    lossClass:   findCol(headers, ['loss class']),
+    troubleDesc: findCol(headers, ['trouble desc']),
+    troubleName: findCol(headers, ['trouble name']),
+    remark:      findCol(headers, ['remark']),
+  };
+
+  if (idx.eqptName === -1)  throw new Error('Column "Eqpt Name" not found. Check the header row.');
+  if (idx.lossClass === -1) throw new Error('Column "Loss Class" not found. Check the header row.');
+
+  const rows = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split('\t');
+
+    // ── Loss Class filter ──
+    const rawLC = (cols[idx.lossClass] || '').trim().toUpperCase();
+    let lossClass = '';
+    if (rawLC === 'BM' || rawLC.startsWith('BM ') || rawLC.startsWith('BM/')) lossClass = 'BM';
+    else if (rawLC === 'PD' || rawLC.startsWith('PD ') || rawLC.startsWith('PD/') || rawLC.startsWith('PD(')) lossClass = 'PD';
+    else continue; // skip non-BM/PD
+
+    // ── Duration ──
+    let durationMins = 0;
+    if (idx.progress !== -1 && cols[idx.progress] && cols[idx.progress].trim()) {
+      durationMins = parseProgressToMins(cols[idx.progress]);
+    }
+    if (durationMins === 0 && idx.startTime !== -1 && idx.endTime !== -1) {
+      const st = parseTimeToMins(cols[idx.startTime]);
+      let et = parseTimeToMins(cols[idx.endTime]);
+      if (st >= 0 && et >= 0) {
+        if (et < st) et += 24 * 60;
+        durationMins = et - st;
+      }
+    }
+
+    // ── Shift ──
+    let startMins = -1;
+    if (idx.startTime !== -1) startMins = parseTimeToMins(cols[idx.startTime]);
+    const shift = (startMins >= 0 && startMins >= 6*60 && startMins < 18*60) ? 'morning' : 'evening';
+
+    // ── Fields ──
+    const eqptName    = (cols[idx.eqptName]    || '').trim() || 'Unknown Line';
+    const troubleDesc = (idx.troubleDesc !== -1 ? cols[idx.troubleDesc] : '') || 
+                        (idx.troubleName !== -1 ? cols[idx.troubleName] : '') || 'Unspecified';
+    const remark      = idx.remark !== -1 ? (cols[idx.remark] || '').trim() : '';
+
+    rows.push({ shift, eqptName, lossClass, troubleDesc: troubleDesc.trim(), durationMins, remark });
+  }
+
+  return rows;
+}
+
+// ════════════════════════════════════════════════════
+//  BUILD TREE  (shift → line → lossClass → desc)
+// ════════════════════════════════════════════════════
+
+function buildTree(rows) {
+  const tree = {};
+
+  for (const r of rows) {
+    if (!tree[r.shift]) tree[r.shift] = {};
+    if (!tree[r.shift][r.eqptName]) tree[r.shift][r.eqptName] = {};
+    if (!tree[r.shift][r.eqptName][r.lossClass]) tree[r.shift][r.eqptName][r.lossClass] = {};
+
+    const desc = r.troubleDesc || 'Unspecified';
+    if (!tree[r.shift][r.eqptName][r.lossClass][desc]) {
+      tree[r.shift][r.eqptName][r.lossClass][desc] = { count: 0, totalMins: 0, remarks: [] };
+    }
+    const entry = tree[r.shift][r.eqptName][r.lossClass][desc];
+    entry.count++;
+    entry.totalMins += r.durationMins;
+    if (r.remark && !entry.remarks.includes(r.remark)) entry.remarks.push(r.remark);
+  }
+
+  // ── Filter: keep only groups with combined ≥ 5 min ──
+  for (const shift of Object.keys(tree)) {
+    for (const line of Object.keys(tree[shift])) {
+      for (const lc of Object.keys(tree[shift][line])) {
+        for (const desc of Object.keys(tree[shift][line][lc])) {
+          if (tree[shift][line][lc][desc].totalMins <= 5) {
+            delete tree[shift][line][lc][desc];
+          }
+        }
+        if (!Object.keys(tree[shift][line][lc]).length) delete tree[shift][line][lc];
+      }
+      if (!Object.keys(tree[shift][line]).length) delete tree[shift][line];
+    }
+    if (!Object.keys(tree[shift]).length) delete tree[shift];
+  }
+
+  return tree;
+}
+
+// ════════════════════════════════════════════════════
+//  RENDER
+// ════════════════════════════════════════════════════
+
+function renderReport(tree) {
+  // ── Totals ──
+  let tBMEvt=0, tBMMin=0, tPDEvt=0, tPDMin=0;
+  for (const shift of Object.values(tree))
+    for (const line of Object.values(shift))
+      for (const [lc, descs] of Object.entries(line))
+        for (const d of Object.values(descs)) {
+          if (lc==='BM') { tBMEvt+=d.count; tBMMin+=d.totalMins; }
+          else           { tPDEvt+=d.count; tPDMin+=d.totalMins; }
+        }
+
+  // ── Per-line summary table for a single shift ──
+  // "BM/PD number" = count of UNIQUE trouble descriptions (not raw event occurrences).
+  function buildLineSummaryTable(shiftData, titleLabel) {
+    if (!shiftData) return '';
+
+    const perLine = Object.entries(shiftData).map(([lineName, lcData]) => {
+      const bmDescs = lcData.BM || {};
+      const pdDescs = lcData.PD || {};
+      const bmUnique = Object.keys(bmDescs).length;
+      const pdUnique = Object.keys(pdDescs).length;
+      const bmMin = Object.values(bmDescs).reduce((a, d) => a + d.totalMins, 0);
+      const pdMin = Object.values(pdDescs).reduce((a, d) => a + d.totalMins, 0);
+      return { name: lineName, bmUnique, pdUnique, bmMin, pdMin, combinedMin: bmMin + pdMin };
+    }).sort((a, b) => b.combinedMin - a.combinedMin);
+
+    const totBM = perLine.reduce((a, l) => a + l.bmUnique, 0);
+    const totPD = perLine.reduce((a, l) => a + l.pdUnique, 0);
+    const totBMMin = perLine.reduce((a, l) => a + l.bmMin, 0);
+    const totPDMin = perLine.reduce((a, l) => a + l.pdMin, 0);
+    const totCombinedMin = totBMMin + totPDMin;
+
+    let rows = '';
+    for (const l of perLine) {
+      rows += `
+        <tr>
+          <td class="ls-name"><span class="line-dot"></span>${esc(l.name)}</td>
+          <td class="ls-num ls-bm">${l.bmUnique}</td>
+          <td class="ls-num ls-pd">${l.pdUnique}</td>
+          <td class="ls-num ls-combined">${fmtHrs(l.combinedMin)}</td>
+        </tr>`;
+    }
+
+    return `
+  <div class="line-summary">
+    <div class="line-summary-title">${esc(titleLabel)} — Downtime by Line</div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:34%">Line</th>
+          <th style="width:20%;text-align:right">BM (unique)</th>
+          <th style="width:20%;text-align:right">PD (unique)</th>
+          <th style="width:26%;text-align:right">Combined DT (hrs)</th>
+        </tr>
+      </thead>
+      <tbody>${rows}
+        <tr class="grand-total-row">
+          <td>All Lines</td>
+          <td class="ls-num">${totBM}</td>
+          <td class="ls-num">${totPD}</td>
+          <td class="ls-num">${fmtHrs(totCombinedMin)}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>`;
+  }
+
+  const morningSummaryHtml = buildLineSummaryTable(tree.morning, 'Morning Shift');
+  const eveningSummaryHtml = buildLineSummaryTable(tree.evening, 'Evening Shift');
+
+  let html = `
+  <div class="summary-bar">
+    <div class="sum-card bm-card">
+      <div class="sum-label">BM Events</div>
+      <div class="sum-value">${tBMEvt}</div>
+      <div class="sum-sub">Breakdown Maintenance</div>
+    </div>
+    <div class="sum-card bm-card">
+      <div class="sum-label">BM Downtime</div>
+      <div class="sum-value">${fmtHrs(tBMMin)}<span class="sum-unit">hrs</span></div>
+      <div class="sum-sub">${fmtMins(tBMMin)} minutes total</div>
+    </div>
+    <div class="sum-card pd-card">
+      <div class="sum-label">PD Events</div>
+      <div class="sum-value">${tPDEvt}</div>
+      <div class="sum-sub">Planned Downtime</div>
+    </div>
+    <div class="sum-card pd-card">
+      <div class="sum-label">PD Downtime</div>
+      <div class="sum-value">${fmtHrs(tPDMin)}<span class="sum-unit">hrs</span></div>
+      <div class="sum-sub">${fmtMins(tPDMin)} minutes total</div>
+    </div>
+    <div class="sum-card total-card">
+      <div class="sum-label">Grand Total DT</div>
+      <div class="sum-value">${fmtHrs(tBMMin+tPDMin)}<span class="sum-unit">hrs</span></div>
+      <div class="sum-sub">${tBMEvt+tPDEvt} qualifying events</div>
+    </div>
+  </div>
+  <div class="line-summary-grid">
+    ${morningSummaryHtml}
+    ${eveningSummaryHtml}
+  </div>`;
+
+  const shiftDefs = [
+    { key:'morning', icon:'🌅', label:'Morning Shift', time:'06:00 – 17:59', cls:'morning' },
+    { key:'evening', icon:'🌙', label:'Evening Shift', time:'18:00 – 05:59', cls:'evening' },
+  ];
+
+  for (const sd of shiftDefs) {
+    if (!tree[sd.key]) continue;
+    const shiftData = tree[sd.key];
+
+    // shift stats
+    let sBMEvt=0,sBMMin=0,sPDEvt=0,sPDMin=0;
+    for (const line of Object.values(shiftData))
+      for (const [lc,descs] of Object.entries(line))
+        for (const d of Object.values(descs)) {
+          if (lc==='BM'){sBMEvt+=d.count;sBMMin+=d.totalMins;}
+          else          {sPDEvt+=d.count;sPDMin+=d.totalMins;}
+        }
+
+    html += `<div class="shift-block">
+      <div class="shift-header shift-${sd.cls}">
+        ${sd.icon} ${sd.label}
+        <span class="shift-time">${sd.time}</span>
+        <div class="shift-badges">
+          <span class="sbadge sbadge-bm">BM ${sBMEvt} evt · ${fmtHrs(sBMMin)} hrs</span>
+          <span class="sbadge sbadge-pd">PD ${sPDEvt} evt · ${fmtHrs(sPDMin)} hrs</span>
+          <span class="sbadge sbadge-tot">Total ${fmtHrs(sBMMin+sPDMin)} hrs</span>
+        </div>
+      </div>`;
+
+    const lineNames = Object.keys(shiftData).sort();
+    lineNames.forEach((lineName, li) => {
+      const isLast = li === lineNames.length - 1;
+      const lineStyle = isLast ? ' style="border-radius:0 0 8px 8px"' : '';
+
+      html += `<div class="line-card"${lineStyle}>
+        <div class="line-name"><span class="line-dot"></span>${esc(lineName)}</div>`;
+
+      for (const lc of ['BM','PD']) {
+        if (!shiftData[lineName][lc]) continue;
+        const descs = shiftData[lineName][lc];
+        const lcEvt  = Object.values(descs).reduce((a,d)=>a+d.count, 0);
+        const lcMins = Object.values(descs).reduce((a,d)=>a+d.totalMins, 0);
+
+        html += `<div class="lc-block">
+          <div class="lc-header lc-${lc.toLowerCase()}">
+            <strong>${lc}</strong>
+            <span class="lc-sep">|</span>
+            <span class="lc-count">${lcEvt} event${lcEvt!==1?'s':''}</span>
+            <span class="lc-sep">·</span>
+            <span class="lc-hrs">${fmtHrs(lcMins)} hrs</span>
+          </div>
+          <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:30%">Trouble Description</th>
+                <th style="width:7%;text-align:center">Count</th>
+                <th style="width:10%">DT (hrs)</th>
+                <th style="width:10%">DT (mins)</th>
+                <th>Major Issues / Remark</th>
+              </tr>
+            </thead>
+            <tbody>`;
+
+        // sort by total mins descending
+        const sortedDescs = Object.entries(descs).sort((a,b)=>b[1].totalMins - a[1].totalMins);
+        for (const [desc, data] of sortedDescs) {
+          const remarks = data.remarks.filter(r=>r.trim());
+          const remarkHtml = remarks.length
+            ? remarks.map(r=>`<span>${esc(r)}</span>`).join('<br>')
+            : `<span class="no-remark">—</span>`;
+          html += `<tr>
+            <td>${esc(desc)}</td>
+            <td class="td-num">${data.count}</td>
+            <td class="td-dt">${fmtHrs(data.totalMins)}</td>
+            <td class="td-min">${fmtMins(data.totalMins)}</td>
+            <td class="td-remark">${remarkHtml}</td>
+          </tr>`;
+        }
+
+        html += `</tbody></table></div></div>`;
+      }
+
+      html += `</div>`;
+    });
+
+    html += `</div>`;
+  }
+
+  return html;
+}
+
+// ════════════════════════════════════════════════════
+//  MAIN ENTRY
+// ════════════════════════════════════════════════════
+
+function generateReport() {
+  const raw    = document.getElementById('rawInput').value.trim();
+  const errEl  = document.getElementById('errMsg');
+  const repEl  = document.getElementById('reportSection');
+  errEl.innerHTML = '';
+
+  if (!raw) {
+    errEl.innerHTML = '<div class="error-msg">⚠ Please paste MES export data first.</div>';
+    return;
+  }
+
+  try {
+    const rows = parseRows(raw);
+
+    if (!rows.length) {
+      errEl.innerHTML = '<div class="error-msg">⚠ No BM or PD records found. Check that the Loss Class column contains "BM" or "PD" values.</div>';
+      return;
+    }
+
+    const tree = buildTree(rows);
+
+    if (!Object.keys(tree).length) {
+      repEl.innerHTML = `<div class="empty-state">
+        <h3>No qualifying downtime found</h3>
+        <p>All BM/PD entries had a combined duration of ≤ 5 minutes per failure group.</p>
+      </div>`;
+      document.getElementById('btnPrint').style.display = 'none';
+      return;
+    }
+
+    repEl.innerHTML = renderReport(tree);
+    document.getElementById('btnPrint').style.display = 'block';
+
+  } catch (e) {
+    errEl.innerHTML = `<div class="error-msg">⚠ ${esc(e.message)}</div>`;
+  }
+}
+
+function clearAll() {
+  document.getElementById('rawInput').value = '';
+  document.getElementById('errMsg').innerHTML = '';
+  document.getElementById('btnPrint').style.display = 'none';
+  document.getElementById('reportSection').innerHTML = `<div class="empty-state">
+    <h3>No report generated yet</h3>
+    <p>Paste your MES export data above and click <strong>Generate Report</strong></p>
+  </div>`;
+}
+
+// ── Init ──
+document.getElementById('headerDate').textContent =
+  new Date().toLocaleDateString('en-GB', { weekday:'short', day:'2-digit', month:'short', year:'numeric' });
+</script>
+</body>
+</html>
